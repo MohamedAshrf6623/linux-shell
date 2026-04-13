@@ -1,19 +1,30 @@
-#include "../../include/cmdHistory.h"
+#include "../../include/shell.h"
 #include <stdio.h>
 #include <time.h>
 #include <unistd.h>
 #include <string.h>
 
 void getHistoryFileDir(char* path, int size){
-    ssize_t length = readlink("/proc/self/exe", path, size);
-    // Get a pointer to the last slash in the path
-    char* lastSlash = strrchr(path,'/');
-    // Convert the last slash to a null character, and neglect the executable name
-    *lastSlash = '\0';
-    // Add the path of the cmd_history to the path of the project
-    strcat(path, "/data/cmd_history.txt");
-}
+    // 1. Pass (size - 1) to leave exactly one byte for the null terminator
+    ssize_t length = readlink("/proc/self/exe", path, size - 1);
+    
+    if(length == -1){   
+        perror("Couldn't get history-file directory");
+        return;
+    }
+    
+    // 2. Manually null-terminate the string!
+    path[length] = '\0';
 
+    char* lastSlash = strrchr(path,'/');
+    
+    // 3. Good practice: Check if strrchr actually found a slash before dereferencing
+    if (lastSlash != NULL) {
+        *lastSlash = '\0';
+    }
+    
+    strcat(path, "/data/cmd_history");
+}
 
 
 void addCommandToHistory(char** args, char* pathToFile){
@@ -48,6 +59,18 @@ void addCommandToHistory(char** args, char* pathToFile){
     fputs("\n", file);
 
     // Close the file and check if an errror ocurred or not
+    int returnValue  = fclose(file);
+    if(returnValue == EOF){
+        perror("Couldn't close file");
+    }
+}
+
+void printHistory(char* pathToFile){
+    FILE* file = fopen(pathToFile,"r");
+    char line[MAXIMUM_LINE_LENGTH];
+    while(fgets(line, MAXIMUM_LINE_LENGTH,file) != NULL){
+        printf("%s",line);
+    }
     int returnValue  = fclose(file);
     if(returnValue == EOF){
         perror("Couldn't close file");
